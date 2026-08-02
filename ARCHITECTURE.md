@@ -620,13 +620,13 @@ sequenceDiagram
         Note over Dir: Labels: UP if return > flat_band, DOWN if < -flat_band, else FLAT
         Note over Dir: flat_band: 1d=0.5%, 5d=1.0%, 21d=2.5%, 126d=5.0%
         Dir->>Dir: XGBClassifier(multiclass) → CalibratedClassifierCV(method='sigmoid')
-        Note over Dir: Platt scaling: raw softmax outputs are overconfident; sigmoid calibration corrects
+        Note over Dir: Platt scaling — raw softmax outputs are overconfident, sigmoid calibration corrects
         Dir->>Dir: save {clf, le, feature_cols, is_calibrated} to models_saved/
         Dir-->>Pred: {accuracy, is_calibrated, n_train, class_counts}
 
         Pred->>Dir: predict(df, horizon_days, symbol)
         Dir->>Dir: predict_proba → [down_prob, flat_prob, up_prob]
-        Dir->>Dir: entropy = -Σ(p × log(p)); confidence = 1 - entropy/max_entropy
+        Dir->>Dir: entropy = -Σ(p × log(p)), confidence = 1 - entropy/max_entropy
         Dir-->>Pred: {up_prob, down_prob, flat_prob, direction, direction_confidence, is_calibrated}
         Note over Pred: Stored as predictions[horizon]["_direction"] — not shown in model loop
     end
@@ -808,7 +808,7 @@ sequenceDiagram
         SE->>SE: compute 4 confidence dimensions
         Note over SE: model_conf(R²×direction) · data_conf(quality_score)<br/>signal_conf(score/139) · trade_conf(R/R quality)
         SE->>SE: _roll_up_confidence() → High|Medium|Low label
-        Note over SE: High = avg≥0.74 AND min≥0.50; Medium = avg≥0.55; Low = else
+        Note over SE: High = avg≥0.74 AND min≥0.50 · Medium = avg≥0.55 · Low = else
         SE->>SE: check earnings_warning (4-7 days) — caps confidence at Medium
         SE->>SE: check high_volatility_warning (ATR/price 5-8%) — caps at Medium
         SE->>SE: _build_explanation(signal, component_scores, timing)
@@ -943,8 +943,8 @@ classDiagram
         +float stop_loss        // stored from signal for OHLC hit_stop check
         +date target_date       // concrete date when horizon expires (generated_at + 5d)
         +float actual_price_at_horizon
-        +bool hit_target        // BUY: max(high) >= target; SELL: min(low) <= target
-        +bool hit_stop          // BUY: min(low) <= stop;   SELL: max(high) >= stop
+        +bool hit_target        // BUY: max(high) >= target, SELL: min(low) <= target
+        +bool hit_stop          // BUY: min(low) <= stop,   SELL: max(high) >= stop
         +float return_pct       // (actual_close - entry) / entry × 100
         +bool actual_in_bounds  // whether actual landed inside prediction CI
         +datetime scored_at     // when score_pending_outcomes() filled this row
