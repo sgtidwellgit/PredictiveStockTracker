@@ -1,0 +1,42 @@
+# Web framework
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# Database
+sqlalchemy==2.0.36
+psycopg2==2.9.10
+alembic==1.13.3
+
+# Market data
+yfinance==0.2.44
+requests==2.32.3
+
+# Sentiment
+praw==7.7.1
+newsapi-python==0.2.7
+vaderSentiment==3.3.2
+transformers==4.45.0
+
+# ML / Data
+numpy==1.26.4
+pandas==2.2.3
+scikit-learn==1.5.2
+xgboost==2.1.1
+lightgbm==4.3.0
+# torch is already installed with CUDA support — do not reinstall via pip
+
+# Technical indicators
+ta==0.11.0
+
+# Config
+python-dotenv==1.0.1
+
+# E*TRADE OAuth
+rauth==0.7.3
+
+# Hyperparameter tuning
+# optuna  # install manually: pip install optuna
+
+# Utilities
+pydantic==2.9.2
+pydantic-settings==2.5.2

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockTracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>
+  <link rel="stylesheet" href="/static/css/style.css?v=5" />
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>StockTracker</h1>
+      <p class="subtitle">ML-Powered Stock Prediction &amp; Signal Analyzer</p>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" onclick="showTab('dashboard')">Watchlist Dashboard</button>
+      <button class="tab" onclick="showTab('single')">Single Stock</button>
+      <button class="tab" onclick="showTab('portfolio')">E*TRADE Portfolio</button>
+      <button class="tab" onclick="showTab('market')">Market Overview</button>
+      <button class="tab" onclick="showTab('paper')">Paper Trading</button>
+      <button class="tab" onclick="showTab('backtest')">Backtesting</button>
+      <button class="tab" onclick="showTab('intelligence')" style="background:linear-gradient(90deg,#6d28d9,#0e7490)">Intelligence</button>
+    </nav>
+
+    <!-- ===== WATCHLIST DASHBOARD ===== -->
+    <section id="tab-dashboard" class="tab-content">
+      <div class="controls">
+        <div class="input-row">
+          <input id="watchSymbol" type="text" placeholder="Add ticker (e.g. TSLA)" maxlength="10" />
+          <button onclick="addToWatchlist()">+ Add</button>
+          <button onclick="fetchAllWatchlist()" id="fetchAllBtn">Refresh All Data</button>
+          <button onclick="analyzeAllWatchlist()" id="analyzeAllBtn">Run All Predictions</button>
+        </div>
+      </div>
+      <div id="batchStatus" class="status hidden"></div>
+      <table class="summary-table" id="summaryTable">
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Company</th>
+            <th>Last Close</th>
+            <th>Signal</th>
+            <th>Score</th>
+            <th>Target</th>
+            <th>Stop</th>
+            <th>R/R</th>
+            <th>Timing</th>
+            <th>Regime</th>
+            <th>Sentiment</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="summaryBody">
+          <tr><td colspan="12" class="empty-row">Add tickers to your watchlist to get started.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- ===== SINGLE STOCK ===== -->
+    <section id="tab-single" class="tab-content hidden">
+      <div class="controls">
+        <div class="input-row">
+          <input id="symbolInput" type="text" placeholder="Ticker (e.g. AAPL)" maxlength="10" />
+          <button id="fetchBtn" onclick="fetchData()">Fetch &amp; Refresh Data</button>
+          <button id="analyzeBtn" onclick="analyze()">Run Predictions</button>
+          <button id="deepWfBtn" onclick="runDeepWalkForward()" style="background:#6d28d9" title="Weekend-only: runs LSTM/Transformer/CNN-LSTM walk-forward (~1-2 hrs)">Deep WF (Weekend)</button>
+          <button id="tuneBtn" onclick="runTuneHyperparams()" style="background:#0e7490" title="Optuna hyperparameter tuning for XGBoost/LightGBM (requires: pip install optuna)">Tune Hyperparams</button>
+        </div>
+        <div id="advancedStatus" class="status hidden" style="font-size:0.85rem"></div>
+        <div class="option-row">
+          <label>Models:</label>
+          <label><input type="checkbox" class="model-cb" value="linear" checked /> Linear</label>
+          <label><input type="checkbox" class="model-cb" value="lstm" checked /> LSTM</label>
+          <label><input type="checkbox" class="model-cb" value="xgboost" checked /> XGBoost</label>
+          <label><input type="checkbox" class="model-cb" value="transformer" checked /> Transformer</label>
+          <label><input type="checkbox" class="model-cb" value="cnn_lstm" checked /> CNN-LSTM</label>
+          <label><input type="checkbox" class="model-cb" value="lightgbm" checked /> LightGBM</label>
+          <label><input type="checkbox" class="model-cb" value="naive_last_close" checked /> Last Close</label>
+          <label><input type="checkbox" class="model-cb" value="naive_ma_20" checked /> MA-20</label>
+          &nbsp;&nbsp;
+          <label>Horizons:</label>
+          <label><input type="checkbox" class="horizon-cb" value="nextday" /> Next Day (1d)</label>
+          <label><input type="checkbox" class="horizon-cb" value="short" checked /> Short (5d)</label>
+          <label><input type="checkbox" class="horizon-cb" value="medium" checked /> Medium (21d)</label>
+          <label><input type="checkbox" class="horizon-cb" value="long" checked /> Long (126d)</label>
+        </div>
+      </div>
+
+      <div id="status" class="status hidden"></div>
+
+      <section id="resultsSection" class="hidden">
+        <!-- Signal Card -->
+        <div id="signalCard" class="signal-card hidden"></div>
+
+        <div class="sentiment-bar" id="sentimentBar"></div>
+
+        <div class="chart-wrapper">
+          <canvas id="priceChart"></canvas>
+        </div>
+
+        <div id="predictionsGrid" class="predictions-grid"></div>
+      </section>
+    </section>
+
+    <!-- ===== MARKET OVERVIEW ===== -->
+    <section id="tab-market" class="tab-content hidden">
+
+      <!-- 8 configurable tracker slots -->
+      <div class="market-header-row">
+        <h2 class="market-section-title">Market Trackers</h2>
+        <button class="btn-sm" onclick="saveTrackerSlots()">Save Layout</button>
+        <button class="btn-sm" onclick="refreshMarketTab()" style="margin-left:0.25rem">↻ Refresh</button>
+        <span id="marketLastUpdated" style="font-size:0.78rem;color:#475569;margin-left:0.75rem"></span>
+        <span id="trackerSaveStatus" style="font-size:0.8rem;color:#64748b;margin-left:0.5rem"></span>
+      </div>
+      <div class="tracker-grid" id="trackerGrid">
+        <!-- populated by JS -->
+      </div>
+
+      <!-- Edit slot modal -->
+      <div id="slotModal" class="slot-modal hidden">
+        <div class="slot-modal-box">
+          <h3>Configure Tracker Slot</h3>
+          <label>Ticker Symbol</label>
+          <input id="slotTickerInput" type="text" placeholder="e.g. AAPL, ^DJI, RES" maxlength="12" style="width:100%;margin-bottom:0.75rem" />
+          <label>Display Name <span style="color:#64748b;font-size:0.8rem">(optional)</span></label>
+          <input id="slotNameInput"   type="text" placeholder="e.g. Apple, DOW, RES Energy" maxlength="30" style="width:100%;margin-bottom:1rem" />
+          <div style="display:flex;gap:0.5rem;justify-content:flex-end">
+            <button class="btn-danger" onclick="clearTrackerSlot()">Clear Slot</button>
+            <button onclick="cancelSlotEdit()">Cancel</button>
+            <button onclick="confirmSlotEdit()" style="background:#16a34a">Save</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sector performance -->
+      <h2 class="market-section-title" style="margin-top:2rem">Sector Performance (Today)</h2>
+      <div id="sectorBars" class="sector-bars">
+        <div class="market-loading">Loading sectors…</div>
+      </div>
+
+      <!-- Top movers -->
+      <div class="movers-grid" style="margin-top:2rem">
+        <div>
+          <h2 class="market-section-title">Top Gainers</h2>
+          <table class="summary-table movers-table">
+            <thead><tr><th>Ticker</th><th>Price</th><th>Change %</th><th>Volume</th></tr></thead>
+            <tbody id="gainersBody"><tr><td colspan="4" class="empty-row">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <div>
+          <h2 class="market-section-title">Top Losers</h2>
+          <table class="summary-table movers-table">
+            <thead><tr><th>Ticker</th><th>Price</th><th>Change %</th><th>Volume</th></tr></thead>
+            <tbody id="losersBody"><tr><td colspan="4" class="empty-row">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===== BACKTESTING ===== -->
+    <section id="tab-backtest" class="tab-content hidden">
+
+      <!-- Summary stats bar -->
+      <div class="paper-stats-bar" id="btStatsBar">
+        <div class="paper-stat"><span class="paper-stat-label">Total Scored</span><span class="paper-stat-val" id="btTotal">—</span></div>
+        <div class="paper-stat"><span class="paper-stat-label">Pending</span><span class="paper-stat-val" id="btPending">—</span></div>
+        <div class="paper-stat"><span class="paper-stat-label">BUY Win Rate</span><span class="paper-stat-val" id="btBuyWin">—</span></div>
+        <div class="paper-stat"><span class="paper-stat-label">BUY Avg Return</span><span class="paper-stat-val" id="btBuyAvg">—</span></div>
+        <div class="paper-stat"><span class="paper-stat-label">SELL Win Rate</span><span class="paper-stat-val" id="btSellWin">—</span></div>
+        <div class="paper-stat"><span class="paper-stat-label">SELL Avg Return</span><span class="paper-stat-val" id="btSellAvg">—</span></div>
+        <div class="paper-stat-actions">
+          <button class="btn-sm" onclick="backfillAndScore()">Backfill + Score Now</button>
+          <button class="btn-sm" onclick="loadBacktestTab()">Refresh</button>
+        </div>
+      </div>
+
+      <!-- Score vs Return analysis -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:1.5rem">
+        <div>
+          <h2 class="market-section-title">Score vs. Return (by bucket)</h2>
+          <p style="font-size:0.78rem;color:#475569;margin-bottom:0.75rem">Does a higher signal score actually produce better returns?</p>
+          <table class="summary-table" id="btScoreTable">
+            <thead><tr><th>Score Range</th><th>Outcomes</th><th>Win Rate</th><th>Avg Return %</th></tr></thead>
+            <tbody id="btScoreBody"><tr><td colspan="4" class="empty-row">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <div>
+          <h2 class="market-section-title">Interval Calibration</h2>
+          <p style="font-size:0.78rem;color:#475569;margin-bottom:0.75rem">Scale &gt; 1 = bounds widening (model was too confident). Scale = 1 = well-calibrated.</p>
+          <table class="summary-table" id="btCalTable">
+            <thead><tr><th>Model</th><th>Short 5d</th><th>Medium 21d</th><th>Long 126d</th></tr></thead>
+            <tbody id="btCalBody"><tr><td colspan="4" class="empty-row">Loading…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Look up a specific symbol -->
+      <h2 class="market-section-title" style="margin-top:2rem">Symbol Lookup</h2>
+      <div class="input-row" style="margin-bottom:1rem">
+        <input id="btSymbolInput" type="text" placeholder="e.g. AAPL" maxlength="10" style="width:140px;text-transform:uppercase" />
+        <button onclick="lookupBtSymbol()">Look Up</button>
+      </div>
+      <table class="summary-table" id="btSymbolTable" style="display:none">
+        <thead>
+          <tr><th>Date</th><th>Signal</th><th>Score</th><th>Entry $</th><th>Target $</th><th>Stop $</th><th>Actual $</th><th>Return %</th><th>Result</th></tr>
+        </thead>
+        <tbody id="btSymbolBody"></tbody>
+      </table>
+
+      <!-- Recent scored outcomes -->
+      <h2 class="market-section-title" style="margin-top:2rem">Recent Scored Outcomes</h2>
+      <table class="summary-table" id="btRecentTable">
+        <thead>
+          <tr><th>Symbol</th><th>Date</th><th>Signal</th><th>Score</th><th>Entry $</th><th>Actual $</th><th>Return %</th><th>Result</th></tr>
+        </thead>
+        <tbody id="btRecentBody"><tr><td colspan="8" class="empty-row">Loading…</td></tr></tbody>
+      </table>
+
+    </section>
+
+    <!-- ===== PAPER TRADING ===== -->
+    <section id="tab-paper" class="tab-content hidden">
+
+      <!-- Stats bar -->
+      <div class="paper-stats-bar" id="paperStats">
+        <div class="paper-stat"><span class="paper-stat-label">Total Trades</span><span class="paper-stat-val" id="ptTotalTrades">—</span></div>
+        <div class="paper-stat"><span class="paper-stat-label">Open</span><span class="paper-stat-val" id="ptOpenTrades">—</span></div>
+        <div class="paper-stat"><span class="paper-stat-label">Win Rate</span><span class="paper-stat-val" id="ptWinRate">—</span></div>
+        <div class="paper-stat"><span class="paper-stat-label">Avg P&L %</span><span class="paper-stat-val" id="ptAvgPnl">—</span></div>
+        <div class="paper-stat"><span class="paper-stat-label">Total P&L $</span><span class="paper-stat-val" id="ptTotalPnl">—</span></div>
+        <div class="paper-stat-actions">
+          <button class="btn-sm" onclick="checkPaperTrades()">Check Stops/Targets</button>
+          <button class="btn-sm" onclick="loadPaperTab()">Refresh</button>
+        </div>
+      </div>
+
+      <!-- Open positions -->
+      <h2 class="market-section-title" style="margin-top:1.5rem">Open Positions</h2>
+      <table class="summary-table" id="paperOpenTable">
+        <thead>
+          <tr>
+            <th>Symbol</th><th>Dir</th><th>Opened</th><th>Entry $</th>
+            <th>Size $</th><th>Shares</th><th>Stop</th><th>Target</th><th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="paperOpenBody">
+          <tr><td colspan="9" class="empty-row">No open positions.</td></tr>
+        </tbody>
+      </table>
+
+      <!-- Closed history -->
+      <h2 class="market-section-title" style="margin-top:2rem">Trade History</h2>
+      <table class="summary-table" id="paperHistoryTable">
+        <thead>
+          <tr>
+            <th>Symbol</th><th>Dir</th><th>Opened</th><th>Closed</th>
+            <th>Entry $</th><th>Exit $</th><th>Reason</th><th>P&L %</th><th>P&L $</th>
+          </tr>
+        </thead>
+        <tbody id="paperHistoryBody">
+          <tr><td colspan="9" class="empty-row">No closed trades yet.</td></tr>
+        </tbody>
+      </table>
+
+    </section>
+
+    <!-- ===== ETRADE PORTFOLIO ===== -->
+    <section id="tab-portfolio" class="tab-content hidden">
+      <div class="controls">
+        <div class="input-row">
+          <button id="authorizeBtn" onclick="authorizeEtrade()" style="display:none">Authorize E*TRADE</button>
+          <button id="loadPortfolioBtn" onclick="loadPortfolio()" style="display:none">Load My Portfolio</button>
+          <span id="etradeStatus" class="etrade-status"></span>
+        </div>
+        <div class="input-row" id="verifierRow" style="display:none">
+          <input id="verifierInput" type="text" placeholder="Paste verifier code from E*TRADE" style="width:280px" />
+          <button onclick="submitVerifier()">Submit Code</button>
+        </div>
+      </div>
+      <table class="summary-table" id="portfolioTable">
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Qty</th>
+            <th>Cost / Share</th>
+            <th>Total Cost</th>
+            <th>Last Price</th>
+            <th>Market Value</th>
+            <th>Total G/L</th>
+            <th>G/L %</th>
+            <th>Day G/L</th>
+            <th>Portfolio %</th>
+          </tr>
+        </thead>
+        <tbody id="portfolioBody">
+          <tr><td colspan="10" class="empty-row">Click "Load My Portfolio" to pull your E*TRADE positions.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+
+  <!-- ===== INTELLIGENCE ===== -->
+  <section id="tab-intelligence" class="tab-content hidden">
+
+    <!-- Stats + action bar -->
+    <div class="paper-stats-bar" id="intStatsBar">
+      <div class="paper-stat"><span class="paper-stat-label">Overall Accuracy</span><span class="paper-stat-val" id="intAccuracy">—</span></div>
+      <div class="paper-stat"><span class="paper-stat-label">BUY Accuracy</span><span class="paper-stat-val" id="intBuyAcc">—</span></div>
+      <div class="paper-stat"><span class="paper-stat-label">SELL Accuracy</span><span class="paper-stat-val" id="intSellAcc">—</span></div>
+      <div class="paper-stat"><span class="paper-stat-label">Calibration Samples</span><span class="paper-stat-val" id="intSamples">—</span></div>
+      <div class="paper-stat"><span class="paper-stat-label">Meta-Model</span><span class="paper-stat-val" id="intMeta">—</span></div>
+      <div class="paper-stat-actions">
+        <button class="btn-sm" onclick="intRecalibrate()" id="intRecalBtn">Recalibrate Weights</button>
+        <button class="btn-sm" onclick="intRetrainMeta()" id="intMetaBtn" style="background:#6d28d9">Retrain Meta-Model</button>
+        <button class="btn-sm" onclick="loadIntelligenceTab()">Refresh</button>
+      </div>
+    </div>
+
+    <div id="intStatus" class="status hidden" style="margin:0.75rem 0"></div>
+
+    <!-- Charts row -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:1.5rem">
+      <div>
+        <h2 class="market-section-title">Accuracy Trend <span style="font-size:0.75rem;color:#475569;font-weight:400">(directional correctness per run date)</span></h2>
+        <div style="position:relative;height:220px"><canvas id="intAccuracyChart"></canvas></div>
+      </div>
+      <div>
+        <h2 class="market-section-title">Component Weights <span style="font-size:0.75rem;color:#475569;font-weight:400">(learned multipliers, baseline = 1.0)</span></h2>
+        <div style="position:relative;height:220px"><canvas id="intWeightsChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Component stats table -->
+    <h2 class="market-section-title" style="margin-top:2rem">Component Predictiveness <span style="font-size:0.75rem;color:#475569;font-weight:400">(correlation of component score with correct outcome)</span></h2>
+    <p style="font-size:0.78rem;color:#475569;margin-bottom:0.75rem">Positive correlation = component tends to score high when the signal is correct. Negative = may be misleading.</p>
+    <table class="summary-table" id="intCompTable">
+      <thead><tr><th>Component</th><th>Max Points</th><th>Avg Score</th><th>Avg Used %</th><th>Correlation</th><th>Weight</th></tr></thead>
+      <tbody id="intCompBody"><tr><td colspan="6" class="empty-row">Loading…</td></tr></tbody>
+    </table>
+
+    <!-- Model health table -->
+    <h2 class="market-section-title" style="margin-top:2rem">Model Health <span style="font-size:0.75rem;color:#475569;font-weight:400">(MAPE and direction accuracy from walk-forward runs)</span></h2>
+    <p style="font-size:0.78rem;color:#475569;margin-bottom:0.75rem">Lower MAPE = better price predictions. Higher Dir Acc = better at calling direction (up/down).</p>
+    <table class="summary-table" id="intModelTable">
+      <thead><tr><th>Model</th><th>Horizon</th><th>Avg MAPE %</th><th>Dir Accuracy</th><th>Runs</th></tr></thead>
+      <tbody id="intModelBody"><tr><td colspan="5" class="empty-row">Loading…</td></tr></tbody>
+    </table>
+
+  </section>
+
+  <script src="/static/js/app.js?v=15"></script>
+</body>
+</html>

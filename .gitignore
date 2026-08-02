@@ -1,0 +1,58 @@
+# Secrets & credentials
+.env
+*.env
+!example.env
+etrade_token.json
+*_token.json
+*_credentials.json
+secrets.py
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+.conda/
+
+# Trained ML models (large binaries — regenerate via training)
+models_saved/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Logs & temp files
+*.log
+logs/
+tmp/
+temp/
+*.tmp
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# IDE
+.vscode/
+.idea/
+*.suo
+*.user
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
